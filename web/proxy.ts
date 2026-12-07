@@ -54,4 +54,4 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/", "/en", "/es", "/guia/pdf-digitalizado-para-epub"] };
+export const config = { matcher: ["/", "/en", "/es", "/guia/:path*"] };

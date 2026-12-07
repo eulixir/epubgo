@@ -24,7 +24,7 @@ import {
   type ConvertOptions,
 } from "@/lib/convert";
 import type { ConversionMessage, ConversionRequest } from "@/lib/convert.worker";
-import { maintainerUrl, ocrGuidePath } from "@/lib/site";
+import { kindleGuidePath, maintainerUrl, ocrGuidePath } from "@/lib/site";
 
 const ConversionArt = dynamic(() => import("@/components/conversion-art").then((module) => module.ConversionArt), {
   ssr: false,
@@ -437,7 +437,12 @@ export default function Converter() {
 
         <footer className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[#30353f] pt-4.5 text-[13px] leading-5 text-[#c4cdd9] lg:mt-10">
           <p className="flex items-center gap-2"><LockKeyhole aria-hidden="true" className="size-3.5 shrink-0" />{t("privacy")}</p>
-          {locale === defaultLocale && <a className="underline underline-offset-4" href={ocrGuidePath}>Guia de conversão com OCR</a>}
+          {locale === defaultLocale && (
+            <nav aria-label="Guias" className="flex flex-wrap gap-x-4 gap-y-2">
+              <a className="underline underline-offset-4" href={ocrGuidePath}>Guia de conversão com OCR</a>
+              <a className="underline underline-offset-4" href={kindleGuidePath}>Como ler no Kindle</a>
+            </nav>
+          )}
           {process.env.NEXT_PUBLIC_VERCEL_ENV === "production" && <p>{t("pageAnalytics")}</p>}
           <p>{t("maintainedBy")} <a className="underline underline-offset-4" href={maintainerUrl}>eulixir</a></p>
           {ready && <Button type="button" size="sm" variant="ghost" onClick={() => fileInput.current?.click()}>{t("anotherPdf")}</Button>}

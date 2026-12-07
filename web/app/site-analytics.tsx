@@ -2,9 +2,9 @@
 
 import { Analytics, type BeforeSend } from "@vercel/analytics/next";
 import { localePaths } from "@/i18n/locales";
-import { ocrGuidePath, siteOrigin } from "@/lib/site";
+import { guidePaths, siteOrigin } from "@/lib/site";
 
-const publicPagePaths = [...Object.values(localePaths), ocrGuidePath];
+const publicPagePaths = [...Object.values(localePaths), ...guidePaths];
 
 const beforeSend: BeforeSend = (event) => {
   const url = new URL(event.url, siteOrigin);

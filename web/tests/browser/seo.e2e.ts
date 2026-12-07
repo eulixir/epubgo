@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { textPdf } from "./pdf-fixture";
 
 const ocrGuidePath = "/guia/pdf-digitalizado-para-epub";
+const kindleGuidePath = "/guia/converter-pdf-para-epub-kindle";
 
 test("serves crawlable pages with consistent canonical URLs in all languages", async ({ request }) => {
   for (const [path, locale, heading] of [
@@ -20,6 +21,8 @@ test("serves crawlable pages with consistent canonical URLs in all languages", a
     expect(html).toContain('hrefLang="es" href="https://www.epubgo.com/es"');
     expect(html).toMatch(new RegExp(`<h1[^>]*>${heading}</h1>`));
     if (path === "/") {
+      expect(html).toContain("<title>Converter PDF para EPUB grátis | EpubGo</title>");
+      expect(html).toContain(`href="${kindleGuidePath}"`);
       const data = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1];
       expect(JSON.parse(data ?? "null")).toMatchObject({
         "@type": "WebSite", name: "EpubGo", url: "https://www.epubgo.com/",
@@ -38,9 +41,23 @@ test("serves crawlable pages with consistent canonical URLs in all languages", a
   expect(xml).toContain("<loc>https://www.epubgo.com/en</loc>");
   expect(xml).toContain("<loc>https://www.epubgo.com/es</loc>");
   expect(xml).toContain(`<loc>https://www.epubgo.com${ocrGuidePath}</loc>`);
+  expect(xml).toContain(`<loc>https://www.epubgo.com${kindleGuidePath}</loc>`);
   const guide = await request.get("/llms.txt");
   expect(guide.ok()).toBe(true);
   expect(await guide.text()).toMatch(/# EpubGo[\s\S]+https:\/\/www\.epubgo\.com\/en/);
+});
+
+test("serves the Kindle guide with the official Amazon handoff", async ({ request }) => {
+  const result = await request.get(kindleGuidePath, {
+    headers: { "sec-fetch-mode": "navigate", "x-vercel-ip-country": "US" },
+    maxRedirects: 0,
+  });
+  expect(result.ok()).toBe(true);
+  const html = await result.text();
+  expect(html).toContain('<html lang="pt-BR">');
+  expect(html).toContain(`rel="canonical" href="https://www.epubgo.com${kindleGuidePath}"`);
+  expect(html).toContain('href="https://www.amazon.com/sendtokindle"');
+  expect(html).toContain(`href="${ocrGuidePath}"`);
 });
 
 test("links to the crawlable OCR guide and serves both example files", async ({ request }) => {
