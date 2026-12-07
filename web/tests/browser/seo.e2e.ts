@@ -2,14 +2,18 @@ import { expect, test } from "@playwright/test";
 import { textPdf } from "./pdf-fixture";
 
 const ocrGuidePath = "/guia/pdf-digitalizado-para-epub";
-const kindleGuidePath = "/guia/converter-pdf-para-epub-kindle";
+const kindleGuidePaths = {
+  "pt-BR": "/guia/converter-pdf-para-epub-kindle",
+  en: "/en/guides/pdf-to-epub-kindle",
+  es: "/es/guias/convertir-pdf-a-epub-kindle",
+};
 
 test("serves crawlable pages with consistent canonical URLs in all languages", async ({ request }) => {
   for (const [path, locale, heading] of [
     ["/", "pt-BR", "Conversor de PDF para EPUB"],
     ["/en", "en", "PDF to EPUB Converter"],
     ["/es", "es", "Conversor de PDF a EPUB"],
-  ]) {
+  ] as const) {
     const result = await request.get(path, { headers: { "x-vercel-ip-country": "US" } });
     expect(result.ok()).toBe(true);
     const html = await result.text();
@@ -20,9 +24,9 @@ test("serves crawlable pages with consistent canonical URLs in all languages", a
     expect(html).toContain('hrefLang="en" href="https://www.epubgo.com/en"');
     expect(html).toContain('hrefLang="es" href="https://www.epubgo.com/es"');
     expect(html).toMatch(new RegExp(`<h1[^>]*>${heading}</h1>`));
+    expect(html).toContain(`href="${kindleGuidePaths[locale]}"`);
     if (path === "/") {
       expect(html).toContain("<title>Converter PDF para EPUB grátis | EpubGo</title>");
-      expect(html).toContain(`href="${kindleGuidePath}"`);
       const data = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1];
       expect(JSON.parse(data ?? "null")).toMatchObject({
         "@type": "WebSite", name: "EpubGo", url: "https://www.epubgo.com/",
@@ -41,23 +45,38 @@ test("serves crawlable pages with consistent canonical URLs in all languages", a
   expect(xml).toContain("<loc>https://www.epubgo.com/en</loc>");
   expect(xml).toContain("<loc>https://www.epubgo.com/es</loc>");
   expect(xml).toContain(`<loc>https://www.epubgo.com${ocrGuidePath}</loc>`);
-  expect(xml).toContain(`<loc>https://www.epubgo.com${kindleGuidePath}</loc>`);
+  for (const path of Object.values(kindleGuidePaths)) {
+    expect(xml).toContain(`<loc>https://www.epubgo.com${path}</loc>`);
+  }
   const guide = await request.get("/llms.txt");
   expect(guide.ok()).toBe(true);
   expect(await guide.text()).toMatch(/# EpubGo[\s\S]+https:\/\/www\.epubgo\.com\/en/);
 });
 
-test("serves the Kindle guide with the official Amazon handoff", async ({ request }) => {
-  const result = await request.get(kindleGuidePath, {
-    headers: { "sec-fetch-mode": "navigate", "x-vercel-ip-country": "US" },
-    maxRedirects: 0,
-  });
-  expect(result.ok()).toBe(true);
-  const html = await result.text();
-  expect(html).toContain('<html lang="pt-BR">');
-  expect(html).toContain(`rel="canonical" href="https://www.epubgo.com${kindleGuidePath}"`);
-  expect(html).toContain('href="https://www.amazon.com/sendtokindle"');
-  expect(html).toContain(`href="${ocrGuidePath}"`);
+test("serves the Kindle guide in three languages and links the localized versions", async ({ request, page }) => {
+  for (const [locale, path] of Object.entries(kindleGuidePaths)) {
+    const result = await request.get(path, {
+      headers: { "sec-fetch-mode": "navigate", "x-vercel-ip-country": "US" },
+      maxRedirects: 0,
+    });
+    expect(result.ok()).toBe(true);
+    const html = await result.text();
+    expect(html).toContain(`<html lang="${locale}">`);
+    expect(html).toContain(`rel="canonical" href="https://www.epubgo.com${path}"`);
+    expect(html).toContain('href="https://www.amazon.com/sendtokindle"');
+    for (const [alternate, alternatePath] of Object.entries(kindleGuidePaths)) {
+      expect(html).toContain(`hrefLang="${alternate}" href="https://www.epubgo.com${alternatePath}"`);
+    }
+  }
+
+  await page.goto(kindleGuidePaths["pt-BR"]);
+  await expect(page.getByRole("link", { name: "guia de conversão com OCR" })).toHaveAttribute("href", ocrGuidePath);
+  await page.getByRole("link", { name: "Español" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cómo convertir PDF a EPUB y leerlo en Kindle");
+  await page.getByRole("link", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("link", { name: "Convert PDF to EPUB", exact: true })).toHaveAttribute("href", "/en");
 });
 
 test("links to the crawlable OCR guide and serves both example files", async ({ request }) => {

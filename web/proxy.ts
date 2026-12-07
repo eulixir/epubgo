@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { defaultLocale, localeCookie, localeHeader, localePaths, locales, type Locale } from "./i18n/locales";
+import { kindleGuidePaths } from "./lib/site";
 
 const spanishSpeakingCountries = new Set([
   "AR", "BO", "CL", "CO", "CR", "CU", "DO", "EC", "ES", "GQ", "GT", "HN", "MX", "NI", "PA", "PE", "PR", "PY", "SV", "UY", "VE",
@@ -11,10 +12,12 @@ function localeForCountry(country: string | null): Locale {
 }
 
 export function proxy(request: NextRequest) {
-  const locale = locales.find((candidate) => localePaths[candidate] === request.nextUrl.pathname) ?? defaultLocale;
+  const pathname = request.nextUrl.pathname;
+  const locale = locales.find((candidate) => localePaths[candidate] === pathname || kindleGuidePaths[candidate] === pathname)
+    ?? defaultLocale;
 
   // Negotiate on entry to the home page. Explicit language URLs and crawler requests stay stable.
-  if (request.nextUrl.pathname === localePaths[defaultLocale] && request.method === "GET" && request.headers.get("sec-fetch-mode") === "navigate") {
+  if (pathname === localePaths[defaultLocale] && request.method === "GET" && request.headers.get("sec-fetch-mode") === "navigate") {
     const preferredLocale = request.cookies.get(localeCookie)?.value;
     const destination = locales.find((candidate) => candidate === preferredLocale)
       ?? localeForCountry(request.headers.get("x-vercel-ip-country"));
@@ -54,4 +57,4 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/", "/en", "/es", "/guia/:path*"] };
+export const config = { matcher: ["/", "/en", "/es", "/guia/:path*", "/en/guides/:path*", "/es/guias/:path*"] };
